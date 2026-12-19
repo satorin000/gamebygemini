@@ -1920,7 +1920,52 @@
     /* =====================================================================
      * 9. アプリ起動初期化
      * ===================================================================== */
+    // ホーム画面・タブ用アイコンをPNGデータURIとして動的生成（スマホ対応）
+    function applyPngAppIcons() {
+      try {
+        const iconCanvas = document.createElement('canvas');
+        iconCanvas.width = 192;
+        iconCanvas.height = 192;
+        const ictx = iconCanvas.getContext('2d');
+        const scale = 12; // 16x16ドットを192x192に拡大
+        const r = (x, y, w, h, color) => {
+          ictx.fillStyle = color;
+          ictx.fillRect(x * scale, y * scale, w * scale, h * scale);
+        };
+        // 背景
+        r(0, 0, 16, 16, '#f4eedc');
+        // バディ本体（ミント）
+        r(5, 2, 6, 1, '#4ecdc4');
+        r(3, 3, 10, 1, '#4ecdc4');
+        r(2, 4, 12, 2, '#4ecdc4');
+        r(1, 6, 14, 7, '#4ecdc4');
+        // ハイライト
+        r(4, 4, 3, 1, '#8ce8e1');
+        r(3, 5, 1, 2, '#8ce8e1');
+        // 足
+        r(1, 13, 3, 2, '#4ecdc4');
+        r(6, 13, 4, 2, '#4ecdc4');
+        r(12, 13, 3, 2, '#4ecdc4');
+        // 目
+        r(3, 6, 4, 4, '#ffffff');
+        r(9, 6, 4, 4, '#ffffff');
+        r(4, 7, 2, 2, '#1d3557');
+        r(10, 7, 2, 2, '#1d3557');
+
+        const pngUrl = iconCanvas.toDataURL('image/png');
+        document.querySelectorAll('link[rel="icon"], link[rel="apple-touch-icon"]').forEach(el => {
+          el.setAttribute('href', pngUrl);
+          if (el.getAttribute('rel') === 'icon') {
+            el.setAttribute('type', 'image/png');
+          }
+        });
+      } catch (e) {
+        console.warn('アイコンのPNG生成に失敗しました:', e);
+      }
+    }
+
     window.onload = function () {
+      applyPngAppIcons();
       loadGameState();
       initCompleteSlider();
       resetCompleteSlider();
