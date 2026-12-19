@@ -4,6 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>お片付けバディ改</title>
+  <!-- ホーム画面・ブラウザタブ用ドット絵バディアイコン（SVGデータURI） -->
+  <meta name="theme-color" content="#3a2e25" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="お片付けバディ改" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Crect width='16' height='16' fill='%23f4eedc'/%3E%3Crect x='5' y='2' width='6' height='1' fill='%234ecdc4'/%3E%3Crect x='3' y='3' width='10' height='1' fill='%234ecdc4'/%3E%3Crect x='2' y='4' width='12' height='2' fill='%234ecdc4'/%3E%3Crect x='1' y='6' width='14' height='7' fill='%234ecdc4'/%3E%3Crect x='4' y='4' width='3' height='1' fill='%238ce8e1'/%3E%3Crect x='3' y='5' width='1' height='2' fill='%238ce8e1'/%3E%3Crect x='1' y='13' width='3' height='2' fill='%234ecdc4'/%3E%3Crect x='6' y='13' width='4' height='2' fill='%234ecdc4'/%3E%3Crect x='12' y='13' width='3' height='2' fill='%234ecdc4'/%3E%3Crect x='3' y='6' width='4' height='4' fill='%23ffffff'/%3E%3Crect x='9' y='6' width='4' height='4' fill='%23ffffff'/%3E%3Crect x='4' y='7' width='2' height='2' fill='%231d3557'/%3E%3Crect x='10' y='7' width='2' height='2' fill='%231d3557'/%3E%3C/svg%3E" />
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Crect width='16' height='16' fill='%23f4eedc'/%3E%3Crect x='5' y='2' width='6' height='1' fill='%234ecdc4'/%3E%3Crect x='3' y='3' width='10' height='1' fill='%234ecdc4'/%3E%3Crect x='2' y='4' width='12' height='2' fill='%234ecdc4'/%3E%3Crect x='1' y='6' width='14' height='7' fill='%234ecdc4'/%3E%3Crect x='4' y='4' width='3' height='1' fill='%238ce8e1'/%3E%3Crect x='3' y='5' width='1' height='2' fill='%238ce8e1'/%3E%3Crect x='1' y='13' width='3' height='2' fill='%234ecdc4'/%3E%3Crect x='6' y='13' width='4' height='2' fill='%234ecdc4'/%3E%3Crect x='12' y='13' width='3' height='2' fill='%234ecdc4'/%3E%3Crect x='3' y='6' width='4' height='4' fill='%23ffffff'/%3E%3Crect x='9' y='6' width='4' height='4' fill='%23ffffff'/%3E%3Crect x='4' y='7' width='2' height='2' fill='%231d3557'/%3E%3Crect x='10' y='7' width='2' height='2' fill='%231d3557'/%3E%3C/svg%3E" />
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- ドット絵風日本語フォント (DotGothic16) -->
@@ -241,7 +247,7 @@
 
         <!-- 通常時のタスク管理画面 -->
         <div id="taskNormalView" class="flex flex-col gap-3">
-          <!-- タスクの追加フォーム（1列） -->
+          <!-- タスクの追加フォーム（1列で入力欄・追加・ｽﾀｰﾄを横並び） -->
           <div>
             <label class="block text-xs sm:text-sm font-bold mb-1 text-[#4a3c31]">タスクの追加</label>
             <div class="flex items-center gap-1">
@@ -287,7 +293,7 @@
             だれと
           </button>
           <button onclick="openTeachWordModal('action')" class="pixel-btn bg-[#fffcf2] hover:bg-[#fff3d1] py-3 px-2 text-sm sm:text-base font-bold text-[#2c241e]">
-            何をした
+            何をした(する)
           </button>
         </div>
         <!-- 教えた言葉のミニ履歴表示 -->
@@ -1064,7 +1070,7 @@
       when: { label: 'いつ', suffix: '', hint: '時間やタイミングを入力（例：昨日、おやつの時間）' },
       where: { label: 'どこで', suffix: 'で', hint: '場所の名前を入力（「〜で」の形になります）' },
       who: { label: 'だれと', suffix: 'と', hint: '相手や生き物の名前を入力（「〜と」の形になります）' },
-      action: { label: '何をした', suffix: 'をした', hint: '行動を入力（「〜をした」の形になります）' }
+      action: { label: '何をした(する)', suffix: 'をした(する)', hint: '行動を入力（「〜をした(する)」の形になります）' }
     };
 
     function openTeachWordModal(category) {
