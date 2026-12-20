@@ -290,17 +290,17 @@
             どこで
           </button>
           <button onclick="openTeachWordModal('who')" class="pixel-btn bg-[#fffcf2] hover:bg-[#fff3d1] py-3 px-2 text-sm sm:text-base font-bold text-[#2c241e]">
-            だれと
+            だれが(と)
           </button>
           <button onclick="openTeachWordModal('action')" class="pixel-btn bg-[#fffcf2] hover:bg-[#fff3d1] py-3 px-2 text-sm sm:text-base font-bold text-[#2c241e]">
             何をした(する)
           </button>
         </div>
-        <!-- 教えた言葉のミニ履歴表示 -->
-        <div class="mt-1 bg-[#e8dec3]/70 p-2 rounded border border-[#b8a994]">
-          <div class="text-xs font-bold text-[#5c4d40] mb-1">最近教えた言葉：</div>
-          <div id="learnedWordsPreview" class="text-xs text-[#3a2e25] truncate">まだありません</div>
-        </div>
+        <!-- 覚えた言葉の確認と削除（100pで開く） -->
+        <button onclick="openLearnedWordsManager()" class="pixel-btn bg-[#d9e4ec] hover:bg-[#c8d8e4] py-2.5 px-3 text-xs sm:text-sm font-bold text-[#2c241e] flex items-center justify-between gap-2 mt-1">
+          <span>● 覚えた言葉の確認と削除</span>
+          <span class="bg-[#3a2e25] text-[#ffe680] text-xs px-2 py-0.5 rounded shrink-0">100p</span>
+        </button>
         <hr class="border-t-2 border-dashed border-[#b8a994]" />
         <!-- 色を変えるセクション（解放50p・解放済みは無料で切り替え可能） -->
         <div class="flex flex-col gap-2">
@@ -427,6 +427,27 @@
     </div>
   </div>
 
+  <!-- 3-2. 覚えた言葉の確認と削除モーダル -->
+  <div id="learnedWordsModal" class="hidden fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
+    <div class="pixel-box w-full max-w-sm p-4 flex flex-col gap-2.5 max-h-[85vh]">
+      <div class="flex justify-between items-center border-b-2 border-[#3a2e25] pb-1.5 shrink-0">
+        <h2 class="text-lg font-bold">覚えた言葉の確認と削除</h2>
+        <span id="learnedWordsTotalBadge" class="text-xs bg-[#3a2e25] text-[#ffe680] px-2 py-0.5 rounded font-bold">0個</span>
+      </div>
+      <!-- カテゴリ切り替えタブ -->
+      <div id="learnedWordsCategoryTabs" class="flex gap-1 overflow-x-auto pb-1 shrink-0"></div>
+      <!-- キーワード検索欄 -->
+      <div class="flex items-center gap-1.5 shrink-0">
+        <input id="learnedWordsSearchInput" type="text" placeholder="キーワードで検索..." class="pixel-box-sm flex-1 min-w-0 px-2.5 py-1.5 text-xs focus:outline-none focus:bg-white" oninput="onLearnedWordsSearchInput()" />
+        <button type="button" onclick="clearLearnedWordsSearch()" class="pixel-btn bg-[#d6cbb3] text-[#3a2e25] text-xs font-bold px-2 py-1.5 shrink-0">クリア</button>
+      </div>
+      <div id="learnedWordsModalBody" class="flex flex-col gap-1.5 overflow-y-auto pr-1 text-sm flex-1 min-h-[140px]"></div>
+      <button onclick="closeModal('learnedWordsModal')" class="pixel-btn w-full bg-[#e69d35] py-2 font-bold text-sm shrink-0">
+        とじる
+      </button>
+    </div>
+  </div>
+
   <!-- 4. 通知トーストメッセージ -->
   <div id="toastNotification" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 bg-[#3a2e25] text-[#ffe680] border-2 border-[#ffe680] px-4 py-2 rounded shadow-lg text-sm font-bold whitespace-nowrap pointer-events-none">
   </div>
@@ -438,6 +459,7 @@
     const STORAGE_KEY = 'okataduke_buddy_kai_v1';
     const TEACH_WORD_COST = 50;
     const COLOR_UNLOCK_COST = 50;
+    const VIEW_WORDS_COST = 100; // 覚えた言葉の確認と削除を開くポイント
     const TASK_REWARD_POINTS = 10; // 1タスク完了でもらえるポイント（10p）
     const TASK_REWARD_TALK = 5; // 1タスク完了で貯まる会話回数（会話コスト）
     const MAX_TALK_COST = 100; // 会話コスト上限（100でサボテンに花が咲く）
@@ -461,7 +483,7 @@
       adj: ['綺麗', 'すごい', '静か', '丸い', '眠い', 'いい', '広い', 'ピカピカ', '暖かい', '落ち着く'],
       when: ['さっき', '今日', '夜', 'いつも', '今', '朝', 'また', 'ずっと'],
       where: ['部屋で', 'ラグの上で', 'ベッドの横で', '隅っこで', 'モニターの前で', 'ここで'],
-      who: ['ひとりと', 'サボテンと', 'ラジカセと'],
+      who: ['ひとり', 'サボテン', 'ラジカセ'],
       action: ['片付けた', '見ていた', '寝ていた', '揺れていた', '待っていた', '光っていた', '息をした']
     };
     // Lv1（完了数0〜10回）専用のセリフ集（Lv2以降は絶対に出ない）
@@ -575,11 +597,31 @@
       return 5;
     }
 
+    // 既存セーブデータで末尾に「と」が付いている場合でも、発言時に外して扱う
+    function stripTrailingTo(word) {
+      if (typeof word !== 'string') return '';
+      return word.length > 1 && word.endsWith('と') ? word.slice(0, -1) : word;
+    }
+
     function pickWord(category) {
       const base = BASE_VOCABULARY[category] || [];
       const learned = gameState.learnedWords[category] || [];
-      const playerWho = category === 'who' ? [`${gameState.playerName}と`] : [];
-      const pool = [...base, ...playerWho, ...learned, ...learned];
+      if (category === 'who') {
+        const cleanedLearned = learned.map(stripTrailingTo).filter(Boolean);
+        const pool = [...base, gameState.playerName, ...cleanedLearned, ...cleanedLearned];
+        const w1 = pool[Math.floor(Math.random() * pool.length)];
+        // 約30%の確率で「<who1>が<who2>と」の2人並びにする（同じ語尾は続かない）
+        if (Math.random() < 0.3 && pool.length >= 2) {
+          const candidates = pool.filter(w => w !== w1);
+          const w2 = candidates.length > 0
+            ? candidates[Math.floor(Math.random() * candidates.length)]
+            : pool[Math.floor(Math.random() * pool.length)];
+          return `${w1}が${w2}と`;
+        }
+        const particle = Math.random() < 0.5 ? 'が' : 'と';
+        return `${w1}${particle}`;
+      }
+      const pool = [...base, ...learned, ...learned];
       return pool[Math.floor(Math.random() * pool.length)];
     }
 
@@ -843,12 +885,6 @@
         normalView.classList.remove('hidden');
         renderTaskList();
       }
-      const histEl = document.getElementById('learnedWordsPreview');
-      if (gameState.recentLearnedHistory.length > 0) {
-        histEl.textContent = gameState.recentLearnedHistory.slice(0, 6).join(' / ');
-      } else {
-        histEl.textContent = 'まだありません';
-      }
       renderColorPalette();
       updateSettingsPreviews();
     }
@@ -1065,12 +1101,12 @@
      * 6. 言葉を送る機能
      * ===================================================================== */
     const CATEGORY_META = {
-      noun: { label: '名詞', suffix: '', hint: 'ものや場所などの名前を入力（例：ぬいぐるみ、漫画）' },
-      adj: { label: '形容詞', suffix: '', hint: 'ようすや気持ちを表す言葉を入力（例：楽しい、ふわふわ）' },
-      when: { label: 'いつ', suffix: '', hint: '時間やタイミングを入力（例：昨日、おやつの時間）' },
-      where: { label: 'どこで', suffix: 'で', hint: '場所の名前を入力（「〜で」の形になります）' },
-      who: { label: 'だれと', suffix: 'と', hint: '相手や生き物の名前を入力（「〜と」の形になります）' },
-      action: { label: '何をした(する)', suffix: '', hint: '行動を入力してください' }
+      noun: { label: '名詞', suffix: '', saveSuffix: false, hint: 'ものや場所などの名前を入力（例：ぬいぐるみ、漫画）' },
+      adj: { label: '形容詞', suffix: '', saveSuffix: false, hint: 'ようすや気持ちを表す言葉を入力（例：楽しい、ふわふわ）' },
+      when: { label: 'いつ', suffix: '', saveSuffix: false, hint: '時間やタイミングを入力（例：昨日、おやつの時間）' },
+      where: { label: 'どこで', suffix: 'で', saveSuffix: true, hint: '場所の名前を入力（「〜で」の形になります）' },
+      who: { label: 'だれが(と)', suffix: 'が(と)', saveSuffix: false, hint: '相手や生き物の名前を入力（発言時に「〜が」「〜と」になります）' },
+      action: { label: '何をした(する)', suffix: '', saveSuffix: false, hint: '行動を入力してください' }
     };
 
     function openTeachWordModal(category) {
@@ -1099,7 +1135,7 @@
         return;
       }
       const meta = CATEGORY_META[currentTeachCategory];
-      const formattedWord = meta.suffix ? `${rawInput}${meta.suffix}` : rawInput;
+      const formattedWord = (meta.saveSuffix && meta.suffix) ? `${rawInput}${meta.suffix}` : rawInput;
       gameState.points -= TEACH_WORD_COST;
       gameState.learnedWords[currentTeachCategory].push(formattedWord);
       gameState.recentLearnedHistory.unshift(`${meta.label}:${formattedWord}`);
@@ -1115,6 +1151,158 @@
 
     function closeModal(id) {
       document.getElementById(id).classList.add('hidden');
+    }
+
+    /* =====================================================================
+     * 6-2. 覚えた言葉の確認と削除（100pでオープン・タブ/検索/もっと見る対応）
+     * ===================================================================== */
+    const LEARNED_WORDS_PAGE_SIZE = 30;
+    let learnedWordsCurrentTab = 'noun';
+    let learnedWordsSearchQuery = '';
+    let learnedWordsVisibleCount = LEARNED_WORDS_PAGE_SIZE;
+
+    function openLearnedWordsManager() {
+      if (gameState.points < VIEW_WORDS_COST) {
+        showToast(`ポイントが足りません（${VIEW_WORDS_COST}p必要です）`);
+        return;
+      }
+      gameState.points -= VIEW_WORDS_COST;
+      saveGameState();
+      updateUI();
+      learnedWordsCurrentTab = 'noun';
+      learnedWordsSearchQuery = '';
+      learnedWordsVisibleCount = LEARNED_WORDS_PAGE_SIZE;
+      const searchInput = document.getElementById('learnedWordsSearchInput');
+      if (searchInput) searchInput.value = '';
+      renderLearnedWordsModalBody();
+      document.getElementById('learnedWordsModal').classList.remove('hidden');
+      showToast(`${VIEW_WORDS_COST}pを使って一覧を開きました`);
+    }
+
+    function switchLearnedWordsTab(category) {
+      learnedWordsCurrentTab = category;
+      learnedWordsVisibleCount = LEARNED_WORDS_PAGE_SIZE;
+      renderLearnedWordsModalBody();
+    }
+
+    function onLearnedWordsSearchInput() {
+      const searchInput = document.getElementById('learnedWordsSearchInput');
+      learnedWordsSearchQuery = searchInput ? searchInput.value.trim().toLowerCase() : '';
+      learnedWordsVisibleCount = LEARNED_WORDS_PAGE_SIZE;
+      renderLearnedWordsModalBody();
+    }
+
+    function clearLearnedWordsSearch() {
+      learnedWordsSearchQuery = '';
+      learnedWordsVisibleCount = LEARNED_WORDS_PAGE_SIZE;
+      const searchInput = document.getElementById('learnedWordsSearchInput');
+      if (searchInput) searchInput.value = '';
+      renderLearnedWordsModalBody();
+    }
+
+    function loadMoreLearnedWords() {
+      learnedWordsVisibleCount += LEARNED_WORDS_PAGE_SIZE;
+      renderLearnedWordsModalBody();
+    }
+
+    function renderLearnedWordsCategoryTabs() {
+      const tabsEl = document.getElementById('learnedWordsCategoryTabs');
+      if (!tabsEl) return;
+      tabsEl.innerHTML = '';
+      const tabItems = [
+        { key: 'noun', label: '名詞' },
+        { key: 'adj', label: '形容詞' },
+        { key: 'when', label: 'いつ' },
+        { key: 'where', label: 'どこで' },
+        { key: 'who', label: 'だれが(と)' },
+        { key: 'action', label: '何をした' }
+      ];
+      tabItems.forEach(item => {
+        const count = (gameState.learnedWords[item.key] || []).length;
+        const isActive = learnedWordsCurrentTab === item.key;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `pixel-btn px-2 py-1 text-[11px] font-bold whitespace-nowrap shrink-0 ${
+          isActive ? 'bg-[#3a2e25] text-[#ffe680]' : 'bg-[#fffcf2] text-[#2c241e]'
+        }`;
+        btn.textContent = `${item.label}(${count})`;
+        btn.onclick = () => switchLearnedWordsTab(item.key);
+        tabsEl.appendChild(btn);
+      });
+    }
+
+    function renderLearnedWordsModalBody() {
+      const body = document.getElementById('learnedWordsModalBody');
+      const totalBadge = document.getElementById('learnedWordsTotalBadge');
+      if (!body || !totalBadge) return;
+      renderLearnedWordsCategoryTabs();
+      body.innerHTML = '';
+
+      const categories = ['noun', 'adj', 'when', 'where', 'who', 'action'];
+      let totalCount = 0;
+      categories.forEach(cat => {
+        totalCount += (gameState.learnedWords[cat] || []).length;
+      });
+      totalBadge.textContent = `合計 ${totalCount}個`;
+
+      const words = gameState.learnedWords[learnedWordsCurrentTab] || [];
+      const query = learnedWordsSearchQuery;
+      const filtered = [];
+      words.forEach((word, idx) => {
+        if (!query || word.toLowerCase().includes(query)) {
+          filtered.push({ word, idx });
+        }
+      });
+
+      if (filtered.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'text-xs text-[#6e5d4f] text-center py-8';
+        empty.textContent = query ? `「${learnedWordsSearchQuery}」に一致する言葉はありません` : 'このカテゴリにはまだ覚えていません';
+        body.appendChild(empty);
+        return;
+      }
+
+      const info = document.createElement('div');
+      info.className = 'text-[11px] text-[#6e5d4f] px-1 flex justify-between items-center';
+      const displayCount = Math.min(filtered.length, learnedWordsVisibleCount);
+      info.innerHTML = `<span>該当: ${filtered.length}個</span><span>表示中: ${displayCount}個</span>`;
+      body.appendChild(info);
+
+      filtered.slice(0, learnedWordsVisibleCount).forEach(({ word, idx }) => {
+        const row = document.createElement('div');
+        row.className = 'flex items-center justify-between bg-[#fffcf2] border-2 border-[#3a2e25] px-2 py-1 rounded gap-2';
+        const span = document.createElement('span');
+        span.className = 'text-xs font-bold break-all flex-1';
+        span.textContent = word;
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'pixel-btn bg-[#e8b4b4] text-[#5e1919] text-xs px-2 py-0.5 font-bold shrink-0';
+        delBtn.textContent = '削除';
+        delBtn.onclick = () => deleteLearnedWord(learnedWordsCurrentTab, idx);
+        row.appendChild(span);
+        row.appendChild(delBtn);
+        body.appendChild(row);
+      });
+
+      if (filtered.length > learnedWordsVisibleCount) {
+        const remaining = filtered.length - learnedWordsVisibleCount;
+        const moreBtn = document.createElement('button');
+        moreBtn.type = 'button';
+        moreBtn.className = 'pixel-btn bg-[#d9e4ec] text-[#2c241e] text-xs font-bold py-2 mt-1 w-full';
+        moreBtn.textContent = `もっと見る（あと ${remaining}個）`;
+        moreBtn.onclick = () => loadMoreLearnedWords();
+        body.appendChild(moreBtn);
+      }
+    }
+
+    function deleteLearnedWord(category, index) {
+      const words = gameState.learnedWords[category];
+      if (!words || !words[index]) return;
+      const removedWord = words[index];
+      words.splice(index, 1);
+      saveGameState();
+      renderLearnedWordsModalBody();
+      showToast(`「${removedWord}」を削除しました`);
     }
 
     /* =====================================================================
