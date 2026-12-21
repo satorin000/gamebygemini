@@ -505,36 +505,36 @@
         name: 'ミントポップ',
         desc: '部屋に映えるさわやか枠',
         cost: 80,
-        frame: '#236b66',
-        face: '#f2fffd',
-        tick: '#236b66',
+        frame: '#33a8a0',
+        face: '#e6f7fc',
+        tick: '#2b8f88',
         hourHand: '#1d3557',
         minHand: '#ff6b6b',
         swatch: '#4ecdc4'
       },
       digital: {
         id: 'digital',
-        name: 'ミニマル液晶',
-        desc: 'モニターと好相性のデジタル',
+        name: 'ミニマルモニター',
+        desc: 'モニターとお揃いカラーのアナログ',
         cost: 80,
-        frame: '#2a2d34',
-        face: '#182b24',
-        tick: '#52ad56',
-        hourHand: '#ffe680',
-        minHand: '#6be39b',
-        swatch: '#52ad56'
+        frame: '#3a2e25',
+        face: '#1e332f',
+        tick: '#439c68',
+        hourHand: '#6be39b',
+        minHand: '#ffe680',
+        swatch: '#6be39b'
       },
       sakura: {
         id: 'sakura',
         name: 'さくらゴールド',
         desc: 'やわらかいピンクと金針',
         cost: 80,
-        frame: '#7d455c',
-        face: '#fff5f8',
-        tick: '#b85d7c',
-        hourHand: '#5e2c40',
+        frame: '#684c4a',
+        face: '#fce1e1',
+        tick: '#9c6666',
+        hourHand: '#4a3230',
         minHand: '#e5a93c',
-        swatch: '#e888b8'
+        swatch: '#fce1e1'
       }
     };
     // バディが最初から持っている基本語彙（無骨・カタコト調の漢字かな混じり）
@@ -1996,17 +1996,6 @@
       const now = new Date();
       const hours = now.getHours() % 12;
       const minutes = now.getMinutes();
-
-      if (style.id === 'digital') {
-        const blink = Math.floor(tick / 30) % 2 === 0;
-        drawRect(cx - 4, cy - 2, 3, 4, style.hourHand);
-        drawRect(cx + 2, cy - 2, 3, 4, style.minHand);
-        if (blink) {
-          drawRect(cx, cy - 1, 1, 1, style.tick);
-          drawRect(cx, cy + 1, 1, 1, style.tick);
-        }
-        return;
-      }
 
       drawRect(cx, cy - r + 2, 1, 1, style.tick);
       drawRect(cx, cy + r - 2, 1, 1, style.tick);
