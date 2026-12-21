@@ -310,6 +310,18 @@
           </p>
           <div id="colorPaletteGrid" class="grid grid-cols-2 gap-2 mt-0.5"></div>
         </div>
+        <hr class="border-t-2 border-dashed border-[#b8a994]" />
+        <!-- 時計デザインショップ（レトロ木枠は最初から所持・新デザインを購入して切替） -->
+        <div class="flex flex-col gap-2">
+          <div class="flex items-center justify-between bg-[#e8dec3] px-3 py-2 rounded border-2 border-[#3a2e25]">
+            <span class="font-bold text-sm sm:text-base">● 時計のデザイン</span>
+            <span class="bg-[#3a2e25] text-[#ffe680] text-xs sm:text-sm font-bold px-2 py-0.5 rounded">ショップ</span>
+          </div>
+          <p class="text-xs text-[#5c4d40] leading-relaxed">
+            壁掛け時計は最初から飾られています。新しいデザインを購入していつでも切り替えられます。
+          </p>
+          <div id="clockShopGrid" class="flex flex-col gap-2 mt-0.5"></div>
+        </div>
       </div>
 
       <!-- タブ3：せってい ⚙️ -->
@@ -474,6 +486,57 @@
       sky: { id: 'sky', name: 'そら', body: '#689fd4', highlight: '#a8d4ff' },
       sakura: { id: 'sakura', name: 'さくら', body: '#e888b8', highlight: '#ffc4e1' }
     };
+    // 壁掛け時計デザイン定義（classic は最初から所持）
+    const CLOCK_DESIGNS = {
+      classic: {
+        id: 'classic',
+        name: 'レトロ木枠',
+        desc: '温かみのある定番アナログ',
+        cost: 0,
+        frame: '#3a2e25',
+        face: '#fffcf2',
+        tick: '#3a2e25',
+        hourHand: '#2c241e',
+        minHand: '#c93b3b',
+        swatch: '#8b5e3c'
+      },
+      mint: {
+        id: 'mint',
+        name: 'ミントポップ',
+        desc: '部屋に映えるさわやか枠',
+        cost: 80,
+        frame: '#236b66',
+        face: '#f2fffd',
+        tick: '#236b66',
+        hourHand: '#1d3557',
+        minHand: '#ff6b6b',
+        swatch: '#4ecdc4'
+      },
+      digital: {
+        id: 'digital',
+        name: 'ミニマル液晶',
+        desc: 'モニターと好相性のデジタル',
+        cost: 80,
+        frame: '#2a2d34',
+        face: '#182b24',
+        tick: '#52ad56',
+        hourHand: '#ffe680',
+        minHand: '#6be39b',
+        swatch: '#52ad56'
+      },
+      sakura: {
+        id: 'sakura',
+        name: 'さくらゴールド',
+        desc: 'やわらかいピンクと金針',
+        cost: 80,
+        frame: '#7d455c',
+        face: '#fff5f8',
+        tick: '#b85d7c',
+        hourHand: '#5e2c40',
+        minHand: '#e5a93c',
+        swatch: '#e888b8'
+      }
+    };
     // バディが最初から持っている基本語彙（無骨・カタコト調の漢字かな混じり）
     const BASE_VOCABULARY = {
       when: ['さっき', '今日', '夜', 'いつも', '今', '朝', 'また', 'ずっと'],
@@ -495,6 +558,8 @@
       buddyPronoun: '僕',
       buddyColor: 'mint',
       unlockedColors: ['mint'],
+      clockStyle: 'classic',
+      unlockedClocks: ['classic'],
       completedTasksCount: 0,
       points: 0,
       talkCost: 0, // 隠しパラメータ：0〜100（100でサボテン開花）
@@ -519,11 +584,17 @@
         ? Array.from(new Set(['mint', ...parsed.unlockedColors.filter(c => BUDDY_COLORS[c])]))
         : ['mint'];
       const mergedColor = BUDDY_COLORS[parsed.buddyColor] ? parsed.buddyColor : 'mint';
+      const mergedClocks = Array.isArray(parsed.unlockedClocks) && parsed.unlockedClocks.length > 0
+        ? Array.from(new Set(['classic', ...parsed.unlockedClocks.filter(c => CLOCK_DESIGNS[c])]))
+        : ['classic'];
+      const mergedClockStyle = CLOCK_DESIGNS[parsed.clockStyle] ? parsed.clockStyle : 'classic';
       return {
         ...gameState,
         ...parsed,
         buddyColor: mergedColor,
         unlockedColors: mergedUnlocked,
+        clockStyle: mergedClockStyle,
+        unlockedClocks: mergedClocks,
         learnedWords: {
           when: [],
           where: [],
@@ -596,7 +667,6 @@
       return 5;
     }
 
-    // 既存セーブデータで末尾に「と」が付いている場合でも、発言時に外して扱う
     function stripTrailingTo(word) {
       if (typeof word !== 'string') return '';
       return word.length > 1 && word.endsWith('と') ? word.slice(0, -1) : word;
@@ -609,7 +679,6 @@
         const cleanedLearned = learned.map(stripTrailingTo).filter(Boolean);
         const pool = [...base, gameState.playerName, ...cleanedLearned, ...cleanedLearned];
         const w1 = pool[Math.floor(Math.random() * pool.length)];
-        // 約30%の確率で「<who1>が<who2>と」の2人並びにする（同じ語尾は続かない）
         if (Math.random() < 0.3 && pool.length >= 2) {
           const candidates = pool.filter(w => w !== w1);
           const w2 = candidates.length > 0
@@ -630,11 +699,9 @@
 
     function generateBuddySpeech() {
       const maxLevel = getInternalSpeechLevel();
-      // Lv1は専用セリフのみ
       if (maxLevel === 1) {
         return LV1_GIBBERISH[Math.floor(Math.random() * LV1_GIBBERISH.length)];
       }
-      // Lv2以上は「2〜maxLevel」からランダムにレベルを選ぶ（Lv1は絶対に出さない）
       const targetLevel = Math.floor(Math.random() * (maxLevel - 1)) + 2;
       const me = getSelfPronoun();
       const you = gameState.playerName;
@@ -644,7 +711,6 @@
       const action = pickWord('action');
       const reaction = pickWord('reaction');
 
-      // 約15%の確率で「ひとことリアクション」を単独で言う
       if (Math.random() < 0.15) {
         return `${reaction}`;
       }
@@ -676,7 +742,6 @@
         ];
         baseLine = patterns[Math.floor(Math.random() * patterns.length)];
       } else {
-        // Lv5（ラブラブ・漢字かな混じりカタコト）
         const patterns = [
           `${you}… ${me}、${when}でも${you}と${where}${action}… 大好き。`,
           `${when}、${you}のことが一番大事だ…。`,
@@ -686,14 +751,12 @@
         baseLine = patterns[Math.floor(Math.random() * patterns.length)];
       }
 
-      // すでにリアクションが含まれていない場合は、約60%の確率で語尾（締め）に付ける
       if (!baseLine.includes(reaction) && Math.random() < 0.6) {
         return `${baseLine} ${reaction}`;
       }
       return baseLine;
     }
 
-    // モニター前で後ろを向いて読み上げるニュース・メール生成（漢字かな混じりカタコト）
     function generateMonitorReading() {
       const you = gameState.playerName;
       const where = pickWord('where');
@@ -712,7 +775,7 @@
     }
 
     /* =====================================================================
-     * 4. UI 更新・タブ切り替え・色変更・モーダル操作・経過時間タイマー
+     * 4. UI 更新・タブ切り替え・色変更・時計ショップ・タイマー
      * ===================================================================== */
     let currentTab = 'tasks';
     let currentTeachCategory = null;
@@ -751,6 +814,7 @@
         updateSettingsPreviews();
       } else if (tabName === 'points') {
         renderColorPalette();
+        renderClockShop();
       }
     }
 
@@ -812,6 +876,80 @@
           badge.className += 'bg-[#e8dec3] text-[#6e5d4f]';
           badge.textContent = `${COLOR_UNLOCK_COST}p`;
         }
+        btn.appendChild(left);
+        btn.appendChild(badge);
+        grid.appendChild(btn);
+      });
+    }
+
+    function buyOrEquipClockDesign(clockId) {
+      const clockDef = CLOCK_DESIGNS[clockId];
+      if (!clockDef) return;
+      const isUnlocked = gameState.unlockedClocks.includes(clockId);
+      if (isUnlocked) {
+        gameState.clockStyle = clockId;
+        saveGameState();
+        updateUI();
+        showToast(`時計を「${clockDef.name}」に切り替えました`);
+        return;
+      }
+      if (gameState.points < clockDef.cost) {
+        showToast(`ポイントが足りません（${clockDef.cost}p必要です）`);
+        return;
+      }
+      gameState.points -= clockDef.cost;
+      gameState.unlockedClocks.push(clockId);
+      gameState.clockStyle = clockId;
+      saveGameState();
+      updateUI();
+      showToast(`「${clockDef.name}」を購入しました！`);
+    }
+
+    function renderClockShop() {
+      const grid = document.getElementById('clockShopGrid');
+      if (!grid) return;
+      grid.innerHTML = '';
+      Object.values(CLOCK_DESIGNS).forEach(clockDef => {
+        const isUnlocked = gameState.unlockedClocks.includes(clockDef.id);
+        const isSelected = gameState.clockStyle === clockDef.id;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `pixel-btn py-2 px-2.5 text-left flex items-center justify-between gap-2 ${
+          isSelected ? 'bg-[#ffe9a8]' : 'bg-[#fffcf2] hover:bg-[#fff3d1]'
+        }`;
+        btn.onclick = () => buyOrEquipClockDesign(clockDef.id);
+
+        const left = document.createElement('div');
+        left.className = 'flex items-center gap-2 min-w-0';
+        const swatch = document.createElement('span');
+        swatch.className = 'inline-block w-5 h-5 rounded-full border-2 border-[#3a2e25] shrink-0';
+        swatch.style.backgroundColor = clockDef.swatch;
+        const textWrap = document.createElement('div');
+        textWrap.className = 'min-w-0';
+        const nameEl = document.createElement('div');
+        nameEl.className = 'text-xs sm:text-sm font-bold text-[#2c241e] truncate';
+        nameEl.textContent = clockDef.name;
+        const descEl = document.createElement('div');
+        descEl.className = 'text-[10px] text-[#6e5d4f] truncate';
+        descEl.textContent = clockDef.desc;
+        textWrap.appendChild(nameEl);
+        textWrap.appendChild(descEl);
+        left.appendChild(swatch);
+        left.appendChild(textWrap);
+
+        const badge = document.createElement('span');
+        badge.className = 'text-[11px] px-2 py-0.5 rounded font-bold shrink-0 ';
+        if (isSelected) {
+          badge.className += 'bg-[#3a2e25] text-[#ffe680]';
+          badge.textContent = '使用中';
+        } else if (isUnlocked) {
+          badge.className += 'bg-[#d9e4ec] text-[#2c241e]';
+          badge.textContent = '切替';
+        } else {
+          badge.className += 'bg-[#e69d35] text-[#2c241e]';
+          badge.textContent = `${clockDef.cost}p`;
+        }
+
         btn.appendChild(left);
         btn.appendChild(badge);
         grid.appendChild(btn);
@@ -894,6 +1032,7 @@
         renderTaskList();
       }
       renderColorPalette();
+      renderClockShop();
       updateSettingsPreviews();
     }
 
@@ -1009,11 +1148,14 @@
       buddy.state = 'awake';
       buddy.x = 0.50;
       buddy.y = 0.62;
-      buddy.hotspotCooldown = 90;
+      buddy.hotspotCooldown = 360;
       pickNewWanderTarget();
       saveGameState();
       updateUI();
-      // タスク完了で起きた時は喋らない仕様
+      const wakeLines = ['おつかれ', 'お疲れ様', 'おつ！', 'おは…', 'おはよ', '起きた'];
+      const wakeMsg = wakeLines[Math.floor(Math.random() * wakeLines.length)];
+      showSpeechBubble(wakeMsg, 3000);
+      buddy.talkPauseUntil = Date.now() + 3000;
       showToast(`完了！ +${TASK_REWARD_POINTS}p 獲得！`);
     }
 
@@ -1153,7 +1295,6 @@
       updateUI();
       closeModal('teachWordModal');
       showToast(`「${formattedWord}」を教えました！`);
-      // 言葉を教えた時は喋らない仕様
     }
 
     function closeModal(id) {
@@ -1161,7 +1302,7 @@
     }
 
     /* =====================================================================
-     * 6-2. 覚えた言葉の確認と削除（100pでオープン・タブ/検索/もっと見る対応）
+     * 6-2. 覚えた言葉の確認と削除
      * ===================================================================== */
     const LEARNED_WORDS_PAGE_SIZE = 30;
     let learnedWordsCurrentTab = 'when';
@@ -1325,7 +1466,6 @@
       saveGameState();
       closeModal('setupModal');
       updateUI();
-      // 初期設定時は喋らない仕様
     }
 
     function updateSettingsPreviews() {
@@ -1368,7 +1508,7 @@
           buddy.state = 'awake';
           buddy.x = 0.50;
           buddy.y = 0.62;
-          buddy.hotspotCooldown = 90;
+          buddy.hotspotCooldown = 360;
           pickNewWanderTarget();
         }
         saveGameState();
@@ -1476,7 +1616,7 @@
         titleEl.textContent = '● 最初から遊ぶ';
         bodyEl.innerHTML = `
           <div class="bg-[#fce8e8] border-2 border-[#a83232] p-3 rounded text-xs text-[#5e1919] leading-relaxed">
-            これまでのタスク完了数、ポイント、教えた言葉、解放した色などがすべて消去され、最初の名前設定に戻ります。本当によろしいですか？
+            これまでのタスク完了数、ポイント、教えた言葉、解放した色や時計デザインなどがすべて消去され、最初の名前設定に戻ります。本当によろしいですか？
           </div>
         `;
         footerEl.innerHTML = `
@@ -1578,6 +1718,7 @@
     canvas.height = V_HEIGHT;
     const BED_POS = { x: 0.21, y: 0.66 };
     const MONITOR_SPOT = { x: 0.46, y: 0.41 };
+    const CLOCK_SPOT = { x: 0.88, y: 0.46 };
     const BOOMBOX_SPOT = { x: 0.80, y: 0.72 };
     let floatingNotes = [];
     const NOTE_COLORS = ['#ff4d79', '#00e5ff', '#ffe600', '#76ff03', '#ff9100', '#e040fb'];
@@ -1618,14 +1759,19 @@
         return;
       }
       const r = Math.random();
-      if (buddy.hotspotCooldown <= 0 && r < 0.24) {
+      if (buddy.hotspotCooldown <= 0 && r < 0.20) {
         buddy.targetX = MONITOR_SPOT.x;
         buddy.targetY = MONITOR_SPOT.y;
         return;
       }
-      if (buddy.hotspotCooldown <= 0 && r < 0.44) {
+      if (buddy.hotspotCooldown <= 0 && r < 0.27) {
         buddy.targetX = BOOMBOX_SPOT.x;
         buddy.targetY = BOOMBOX_SPOT.y;
+        return;
+      }
+      if (r < 0.67) {
+        buddy.targetX = CLOCK_SPOT.x + (Math.random() * 0.04 - 0.02);
+        buddy.targetY = CLOCK_SPOT.y + (Math.random() * 0.04 - 0.02);
         return;
       }
       buddy.targetX = 0.36 + Math.random() * 0.46;
@@ -1638,7 +1784,6 @@
       const tailEl = document.getElementById('speechTail');
       textEl.textContent = text;
       if (customPos) {
-        // モニターやバディ本体に重ならない位置へ表示
         bubble.style.left = `${customPos.leftPercent}%`;
         bubble.style.top = `${customPos.topPercent}%`;
         tailEl.style.display = 'none';
@@ -1669,7 +1814,6 @@
       const clickY = (e.clientY - rect.top) / rect.height;
       const dist = Math.hypot(clickX - buddy.x, clickY - buddy.y);
       if (dist > 0.22) return;
-      // 発話するのは「起きている時にプレーヤーがタッチした時」「モニター前で読み上げる時」「踊ったあと（および眠くなる時）」のみ
       if (gameState.activeTask || gameState.talkCost <= 0 || buddy.state === 'sleeping' || buddy.isDrowsyWalking) {
         return;
       }
@@ -1691,7 +1835,6 @@
         const me = getSelfPronoun();
         const sleepyLines = ['眠くなった…', `${me}、眠くなった…`, '眠くなった… 寝るね…'];
         const sleepyMsg = sleepyLines[Math.floor(Math.random() * sleepyLines.length)];
-        // クリックセリフが終わったあとに、その場で「眠くなった…」を喋ってからベッドへ移動して眠る
         sleepAfterTalkTimeout = setTimeout(() => {
           if (gameState.talkCost === 0 && !gameState.activeTask && buddy.state === 'awake') {
             buddy.dirX = 0;
@@ -1713,7 +1856,6 @@
       buddy.y = MONITOR_SPOT.y;
       buddy.dirX = 0;
       const readingText = generateMonitorReading();
-      // モニターとバディ本体（x:46%, y:41%）に重ならない位置へ配置
       showSpeechBubble(readingText, 4100, { leftPercent: 38, topPercent: 52 });
     }
 
@@ -1728,7 +1870,6 @@
     }
 
     function startBoomboxTiredPause() {
-      // ダンス終了後：ラジカセの位置で2秒間無表情のまま動きを止めて疲労セリフを表示
       buddy.eventType = 'boombox_tired';
       buddy.eventEndTime = Date.now() + 2000;
       buddy.swayOffset = 0;
@@ -1742,7 +1883,6 @@
     }
 
     function finishBoomboxTiredAndSleep() {
-      // 2秒経過後：吹き出しを消してベッドへ移動し眠る
       resetBuddyEventState();
       hideSpeechBubble();
       gameState.talkCost = 0;
@@ -1826,7 +1966,7 @@
 
     function drawMonitor(tick, isReading) {
       const mx = 52;
-      const my = 9;
+      const my = 14;
       drawRect(mx, my, 42, 26, '#3a2e25');
       drawRect(mx + 2, my + 2, 38, 20, isReading ? '#244740' : '#1e332f');
       drawRect(mx + 5, my + 5, 16, 2, isReading ? '#ffe680' : '#6be39b');
@@ -1838,6 +1978,51 @@
       drawRect(mx + 36, my + 23, 2, 1, '#52ad56');
       drawRect(mx + 18, my + 26, 6, 4, '#4a433d');
       drawRect(mx + 13, my + 30, 16, 2, '#3a2e25');
+    }
+
+    function drawWallClock(tick) {
+      const style = CLOCK_DESIGNS[gameState.clockStyle] || CLOCK_DESIGNS.classic;
+      const cx = 142;
+      const cy = 28;
+      const r = 7;
+      drawRect(cx - r + 2, cy - r, (r - 2) * 2 + 1, r * 2 + 1, style.frame);
+      drawRect(cx - r, cy - r + 2, r * 2 + 1, (r - 2) * 2 + 1, style.frame);
+      drawRect(cx - r + 3, cy - r + 1, (r - 3) * 2 + 1, (r - 1) * 2 + 1, style.frame);
+      drawRect(cx - r + 1, cy - r + 3, (r - 1) * 2 + 1, (r - 3) * 2 + 1, style.frame);
+
+      drawRect(cx - r + 3, cy - r + 2, (r - 3) * 2 + 1, (r - 2) * 2 + 1, style.face);
+      drawRect(cx - r + 2, cy - r + 3, (r - 2) * 2 + 1, (r - 3) * 2 + 1, style.face);
+
+      const now = new Date();
+      const hours = now.getHours() % 12;
+      const minutes = now.getMinutes();
+
+      if (style.id === 'digital') {
+        const blink = Math.floor(tick / 30) % 2 === 0;
+        drawRect(cx - 4, cy - 2, 3, 4, style.hourHand);
+        drawRect(cx + 2, cy - 2, 3, 4, style.minHand);
+        if (blink) {
+          drawRect(cx, cy - 1, 1, 1, style.tick);
+          drawRect(cx, cy + 1, 1, 1, style.tick);
+        }
+        return;
+      }
+
+      drawRect(cx, cy - r + 2, 1, 1, style.tick);
+      drawRect(cx, cy + r - 2, 1, 1, style.tick);
+      drawRect(cx - r + 2, cy, 1, 1, style.tick);
+      drawRect(cx + r - 2, cy, 1, 1, style.tick);
+
+      const hourAngle = ((hours + minutes / 60) / 12) * Math.PI * 2 - Math.PI / 2;
+      const minAngle = (minutes / 60) * Math.PI * 2 - Math.PI / 2;
+
+      for (let i = 1; i <= 3; i++) {
+        drawRect(cx + Math.cos(hourAngle) * i, cy + Math.sin(hourAngle) * i, 1, 1, style.hourHand);
+      }
+      for (let i = 1; i <= 5; i++) {
+        drawRect(cx + Math.cos(minAngle) * i, cy + Math.sin(minAngle) * i, 1, 1, style.minHand);
+      }
+      drawRect(cx, cy, 1, 1, style.frame);
     }
 
     function drawBed() {
@@ -1917,7 +2102,6 @@
         drawRect(bx + 4, by + 3, 3, 1, highlightColor);
         drawRect(bx + 3, by + 4, 1, 2, highlightColor);
       }
-      // 静止中（クリック発話中・モニター読み上げ中・ラジカセ疲労停止中・眠気セリフ中）は足踏みも静止
       const isPausedStill = buddy.eventType === 'monitor_read' ||
                             buddy.eventType === 'boombox_tired' ||
                             buddy.eventType === 'drowsy_pause' ||
@@ -1961,7 +2145,6 @@
         drawRect(bx + 2, by + 8, 2, 1, '#ff7597');
         drawRect(bx + 12, by + 8, 2, 1, '#ff7597');
       } else {
-        // 通常の無表情顔（boombox_tired / drowsy_pause / 覚醒時）
         const eyeShiftX = isPausedStill ? 0 : buddy.dirX;
         drawRect(bx + 3, by + 5, 4, 4, '#ffffff');
         drawRect(bx + 9, by + 5, 4, 4, '#ffffff');
@@ -2005,7 +2188,6 @@
         return;
       }
       if (buddy.eventType === 'boombox_tired') {
-        // ラジカセ位置で2秒間無表情のまま動きを止める
         buddy.swayOffset = 0;
         buddy.bounceOffset = 0;
         buddy.dirX = 0;
@@ -2015,7 +2197,6 @@
         return;
       }
       if (buddy.eventType === 'drowsy_pause') {
-        // 眠気セリフ表示中はその場で静止し、終わったらベッドへ移動開始
         buddy.swayOffset = 0;
         buddy.dirX = 0;
         if (buddy.bounceOffset < 0) {
@@ -2037,12 +2218,10 @@
         buddy.bounceOffset += 0.4;
         if (buddy.bounceOffset > 0) buddy.bounceOffset = 0;
       }
-      // クリック発話中はキャラクターの動きを静止
       if (buddy.talkPauseUntil && Date.now() < buddy.talkPauseUntil) {
         buddy.dirX = 0;
         return;
       }
-      // 眠気でベッドへ向かう移動中
       if (buddy.isDrowsyWalking) {
         const dxBed = BED_POS.x - buddy.x;
         const dyBed = BED_POS.y - buddy.y;
@@ -2071,7 +2250,7 @@
           return;
         }
         const distBoombox = Math.hypot(buddy.x - BOOMBOX_SPOT.x, buddy.y - BOOMBOX_SPOT.y);
-        if (distBoombox < 0.075) {
+        if (distBoombox < 0.035) {
           triggerBoomboxDanceEvent();
           return;
         }
@@ -2088,7 +2267,6 @@
         buddy.dirX = 0;
         pickNewWanderTarget();
       } else {
-        // ゆっくり穏やかに移動するスピード
         const speed = 0.0017;
         buddy.x += (dx / dist) * speed;
         buddy.y += (dy / dist) * speed;
@@ -2103,6 +2281,7 @@
       drawRoomBackground();
       drawCactus(gameState.talkCost >= MAX_TALK_COST, buddy.animTimer);
       drawMonitor(buddy.animTimer, buddy.eventType === 'monitor_read');
+      drawWallClock(buddy.animTimer);
       drawBed();
       drawRug();
       drawRadioCassette(buddy.animTimer, buddy.state === 'awake');
@@ -2114,33 +2293,27 @@
     /* =====================================================================
      * 9. アプリ起動初期化
      * ===================================================================== */
-    // ホーム画面・タブ用アイコンをPNGデータURIとして動的生成（スマホ対応）
     function applyPngAppIcons() {
       try {
         const iconCanvas = document.createElement('canvas');
         iconCanvas.width = 192;
         iconCanvas.height = 192;
         const ictx = iconCanvas.getContext('2d');
-        const scale = 12; // 16x16ドットを192x192に拡大
+        const scale = 12;
         const r = (x, y, w, h, color) => {
           ictx.fillStyle = color;
           ictx.fillRect(x * scale, y * scale, w * scale, h * scale);
         };
-        // 背景
         r(0, 0, 16, 16, '#f4eedc');
-        // バディ本体（ミント）
         r(5, 2, 6, 1, '#4ecdc4');
         r(3, 3, 10, 1, '#4ecdc4');
         r(2, 4, 12, 2, '#4ecdc4');
         r(1, 6, 14, 7, '#4ecdc4');
-        // ハイライト
         r(4, 4, 3, 1, '#8ce8e1');
         r(3, 5, 1, 2, '#8ce8e1');
-        // 足
         r(1, 13, 3, 2, '#4ecdc4');
         r(6, 13, 4, 2, '#4ecdc4');
         r(12, 13, 3, 2, '#4ecdc4');
-        // 目
         r(3, 6, 4, 4, '#ffffff');
         r(9, 6, 4, 4, '#ffffff');
         r(4, 7, 2, 2, '#1d3557');
@@ -2171,7 +2344,7 @@
         buddy.state = 'awake';
         buddy.x = 0.50;
         buddy.y = 0.62;
-        buddy.hotspotCooldown = 90;
+        buddy.hotspotCooldown = 360;
         pickNewWanderTarget();
       }
       updateUI();
