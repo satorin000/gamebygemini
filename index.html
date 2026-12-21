@@ -275,14 +275,8 @@
         <p class="text-xs text-[#5c4d40] leading-relaxed">
           カテゴリを選んで言葉を教えると、バディが覚えた言葉を使ってお話しするようになります。
         </p>
-        <!-- 6つのカテゴリボタン -->
+        <!-- 5つのカテゴリボタン -->
         <div class="grid grid-cols-2 gap-2.5 mt-1">
-          <button onclick="openTeachWordModal('noun')" class="pixel-btn bg-[#fffcf2] hover:bg-[#fff3d1] py-3 px-2 text-sm sm:text-base font-bold text-[#2c241e]">
-            名詞
-          </button>
-          <button onclick="openTeachWordModal('adj')" class="pixel-btn bg-[#fffcf2] hover:bg-[#fff3d1] py-3 px-2 text-sm sm:text-base font-bold text-[#2c241e]">
-            形容詞
-          </button>
           <button onclick="openTeachWordModal('when')" class="pixel-btn bg-[#fffcf2] hover:bg-[#fff3d1] py-3 px-2 text-sm sm:text-base font-bold text-[#2c241e]">
             いつ
           </button>
@@ -294,6 +288,9 @@
           </button>
           <button onclick="openTeachWordModal('action')" class="pixel-btn bg-[#fffcf2] hover:bg-[#fff3d1] py-3 px-2 text-sm sm:text-base font-bold text-[#2c241e]">
             何をした(する)
+          </button>
+          <button onclick="openTeachWordModal('reaction')" class="pixel-btn col-span-2 bg-[#fffcf2] hover:bg-[#fff3d1] py-3 px-2 text-sm sm:text-base font-bold text-[#2c241e]">
+            ひとことリアクション
           </button>
         </div>
         <!-- 覚えた言葉の確認と削除（100pで開く） -->
@@ -479,12 +476,11 @@
     };
     // バディが最初から持っている基本語彙（無骨・カタコト調の漢字かな混じり）
     const BASE_VOCABULARY = {
-      noun: ['埃', '床', 'サボテン', 'ラジカセ', 'ベッド', 'ゴミ', '空気', '部屋', '光', '音', 'ラグ'],
-      adj: ['綺麗', 'すごい', '静か', '丸い', '眠い', 'いい', '広い', 'ピカピカ', '暖かい', '落ち着く'],
       when: ['さっき', '今日', '夜', 'いつも', '今', '朝', 'また', 'ずっと'],
       where: ['部屋で', 'ラグの上で', 'ベッドの横で', '隅っこで', 'モニターの前で', 'ここで'],
       who: ['ひとり', 'サボテン', 'ラジカセ'],
-      action: ['片付けた', '見ていた', '寝ていた', '揺れていた', '待っていた', '光っていた', '息をした']
+      action: ['片付けた', '見ていた', '寝ていた', '揺れていた', '待っていた', '光っていた', '息をした'],
+      reaction: ['最高！', 'いい感じ', '落ち着く', 'エモい', 'ヤバい', 'すごい']
     };
     // Lv1（完了数0〜10回）専用のセリフ集（Lv2以降は絶対に出ない）
     const LV1_GIBBERISH = [
@@ -506,12 +502,11 @@
       customTasks: [],
       activeTask: null,
       learnedWords: {
-        noun: [],
-        adj: [],
         when: [],
         where: [],
         who: [],
-        action: []
+        action: [],
+        reaction: []
       },
       recentLearnedHistory: []
     };
@@ -530,7 +525,11 @@
         buddyColor: mergedColor,
         unlockedColors: mergedUnlocked,
         learnedWords: {
-          ...gameState.learnedWords,
+          when: [],
+          where: [],
+          who: [],
+          action: [],
+          reaction: [],
           ...(parsed.learnedWords || {})
         }
       };
@@ -639,65 +638,74 @@
       const targetLevel = Math.floor(Math.random() * (maxLevel - 1)) + 2;
       const me = getSelfPronoun();
       const you = gameState.playerName;
-      const noun = pickWord('noun');
-      const adj = pickWord('adj');
       const when = pickWord('when');
       const where = pickWord('where');
       const who = pickWord('who');
       const action = pickWord('action');
+      const reaction = pickWord('reaction');
+
+      // 約15%の確率で「ひとことリアクション」を単独で言う
+      if (Math.random() < 0.15) {
+        return `${reaction}`;
+      }
+
+      let baseLine = '';
       if (targetLevel === 2) {
         const patterns = [
-          `${noun}、${adj}。`,
           `${when}、${action}。`,
-          `${where}、${noun}。`,
-          `${me}、${adj}。`,
-          `${you}、${adj}。`,
-          `${noun}、${action}。`
+          `${where}、${action}。`,
+          `${me}、${where}${action}。`,
+          `${you}、${reaction}`,
+          `${who}${action}。`
         ];
-        return patterns[Math.floor(Math.random() * patterns.length)];
-      }
-      if (targetLevel === 3) {
+        baseLine = patterns[Math.floor(Math.random() * patterns.length)];
+      } else if (targetLevel === 3) {
         const patterns = [
           `${when}、${where}、${action}。`,
-          `${you}、${noun}、${adj}。`,
-          `${me}、${who}、${action}。`,
-          `${where}、${noun}、${adj}。`,
-          `${when}、${noun}、${action}。`
+          `${you}、${where}、${action}。`,
+          `${me}、${who}${action}。`,
+          `${when}、${who}${where}${action}。`
         ];
-        return patterns[Math.floor(Math.random() * patterns.length)];
-      }
-      if (targetLevel === 4) {
+        baseLine = patterns[Math.floor(Math.random() * patterns.length)];
+      } else if (targetLevel === 4) {
         const patterns = [
-          `${me}、${when} ${where} ${noun} ${action}… ${you}のおかげ。`,
-          `${you}がいると、${noun}も${adj}な気がする。`,
+          `${me}、${when} ${where} ${action}… ${you}のおかげ。`,
+          `${you}がいると、${where}${action}のもいいな。`,
           `${when} ${who} ${where} ${action}けど、やっぱり${you}がいい。`,
-          `${me}、${you}の部屋が${adj}で嬉しい。また${action}な。`
+          `${me}、${you}の部屋が落ち着く。また${action}な。`
         ];
-        return patterns[Math.floor(Math.random() * patterns.length)];
+        baseLine = patterns[Math.floor(Math.random() * patterns.length)];
+      } else {
+        // Lv5（ラブラブ・漢字かな混じりカタコト）
+        const patterns = [
+          `${you}… ${me}、${when}でも${you}と${where}${action}… 大好き。`,
+          `${when}、${you}のことが一番大事だ…。`,
+          `${me}の頭の中、${when}${you}のことばかり… ${where}${action}よ、${you}。`,
+          `${where}で${who}いる時も、ずっと${you}を待っていた…。`
+        ];
+        baseLine = patterns[Math.floor(Math.random() * patterns.length)];
       }
-      // Lv5（ラブラブ・漢字かな混じりカタコト）
-      const patterns = [
-        `${you}… ${me}、${when}でも${you}と${where}${action}… 大好き。`,
-        `${noun}より、${adj}${you}が一番大事だ…。`,
-        `${me}の頭の中、${when}${you}のことばかり… ${adj}よ、${you}。`,
-        `${where}で${who}いる時も、ずっと${you}を待っていた…。`
-      ];
-      return patterns[Math.floor(Math.random() * patterns.length)];
+
+      // すでにリアクションが含まれていない場合は、約60%の確率で語尾（締め）に付ける
+      if (!baseLine.includes(reaction) && Math.random() < 0.6) {
+        return `${baseLine} ${reaction}`;
+      }
+      return baseLine;
     }
 
     // モニター前で後ろを向いて読み上げるニュース・メール生成（漢字かな混じりカタコト）
     function generateMonitorReading() {
       const you = gameState.playerName;
-      const noun = pickWord('noun');
-      const adj = pickWord('adj');
       const where = pickWord('where');
+      const who = pickWord('who');
       const action = pickWord('action');
+      const reaction = pickWord('reaction');
       const lines = [
-        `ニュース：「今日の部屋の空気は${adj}です…」`,
-        `速報：「${where}${noun}が見つかりました…」`,
+        `ニュース：「今日、${where}${who}${action}そうです…」`,
+        `速報：「${where}${action}件について… ${reaction}」`,
         `メール受信：『${you}へ。いつも片付け頑張って偉い。』`,
-        `新着メール：『今日のラッキーアイテムは「${noun}」だそうです。』`,
-        `天気予報：「片付け日和。心も部屋も${adj}になるでしょう。」`,
+        `新着メール：『今日は${where}ゆっくりするといいそうです。${reaction}』`,
+        `天気予報：「片付け日和。きっと良い一日になるでしょう。${reaction}」`,
         `差出人不明：『${you}が${action}のを、誰かが見ています…』`
       ];
       return lines[Math.floor(Math.random() * lines.length)];
@@ -1101,12 +1109,11 @@
      * 6. 言葉を送る機能
      * ===================================================================== */
     const CATEGORY_META = {
-      noun: { label: '名詞', suffix: '', saveSuffix: false, hint: 'ものや場所などの名前を入力（例：ぬいぐるみ、漫画）' },
-      adj: { label: '形容詞', suffix: '', saveSuffix: false, hint: 'ようすや気持ちを表す言葉を入力（例：楽しい、ふわふわ）' },
       when: { label: 'いつ', suffix: '', saveSuffix: false, hint: '時間やタイミングを入力（例：昨日、おやつの時間）' },
       where: { label: 'どこで', suffix: 'で', saveSuffix: true, hint: '場所の名前を入力（「〜で」の形になります）' },
       who: { label: 'だれが(と)', suffix: 'が(と)', saveSuffix: false, hint: '相手や生き物の名前を入力（発言時に「〜が」「〜と」になります）' },
-      action: { label: '何をした(する)', suffix: '', saveSuffix: false, hint: '行動を入力してください' }
+      action: { label: '何をした(する)', suffix: '', saveSuffix: false, hint: '行動を入力してください' },
+      reaction: { label: 'ひとことリアクション', suffix: '', saveSuffix: false, hint: '感想やひとことを入力（例：最高！、ヤバい、許して）' }
     };
 
     function openTeachWordModal(category) {
@@ -1157,7 +1164,7 @@
      * 6-2. 覚えた言葉の確認と削除（100pでオープン・タブ/検索/もっと見る対応）
      * ===================================================================== */
     const LEARNED_WORDS_PAGE_SIZE = 30;
-    let learnedWordsCurrentTab = 'noun';
+    let learnedWordsCurrentTab = 'when';
     let learnedWordsSearchQuery = '';
     let learnedWordsVisibleCount = LEARNED_WORDS_PAGE_SIZE;
 
@@ -1169,7 +1176,7 @@
       gameState.points -= VIEW_WORDS_COST;
       saveGameState();
       updateUI();
-      learnedWordsCurrentTab = 'noun';
+      learnedWordsCurrentTab = 'when';
       learnedWordsSearchQuery = '';
       learnedWordsVisibleCount = LEARNED_WORDS_PAGE_SIZE;
       const searchInput = document.getElementById('learnedWordsSearchInput');
@@ -1210,12 +1217,11 @@
       if (!tabsEl) return;
       tabsEl.innerHTML = '';
       const tabItems = [
-        { key: 'noun', label: '名詞' },
-        { key: 'adj', label: '形容詞' },
         { key: 'when', label: 'いつ' },
         { key: 'where', label: 'どこで' },
         { key: 'who', label: 'だれが(と)' },
-        { key: 'action', label: '何をした' }
+        { key: 'action', label: '何をした' },
+        { key: 'reaction', label: 'リアクション' }
       ];
       tabItems.forEach(item => {
         const count = (gameState.learnedWords[item.key] || []).length;
@@ -1238,7 +1244,7 @@
       renderLearnedWordsCategoryTabs();
       body.innerHTML = '';
 
-      const categories = ['noun', 'adj', 'when', 'where', 'who', 'action'];
+      const categories = ['when', 'where', 'who', 'action', 'reaction'];
       let totalCount = 0;
       categories.forEach(cat => {
         totalCount += (gameState.learnedWords[cat] || []).length;
